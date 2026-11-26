@@ -36,14 +36,16 @@ struct ShiftProfile {
 class GeraboxEcu {
 private:
     const int neutralGear_ = 0;
+    const int lowestGear_ = 1;
+    const int maxGear_ = 8;
     const uint8_t  pin_;
     int currentGear_;
-    int maxGear_ = 8;
     bool ignition_;
     int rpm_;
+    int throttlePosition_;
     GearboxMode mode_;
 
-    public:
+public:
     //Lista inicjalizacyjna
     explicit GeraboxEcu(uint8_t p) : pin_(p), rpm_(600), currentGear_(1), ignition_(true), mode_(GearboxMode::Eco) {}
 
@@ -57,11 +59,11 @@ private:
     ShiftProfile profile = getShiftProfile();
 
     //Odczytuje nacisk na pedał gazu i ocenia czy zostało wykonane agresywne przyśpieszenie.
-    bool tpsSensor(uint8_t throttlePosition) {
-        if (throttlePosition > 90) {
+    bool tpsSensor() {
+        if (throttlePosition_ > 90) {
             mode_ = GearboxMode::Race;
             profile = getShiftProfile();
-        } else if (throttlePosition > 75) {
+        } else if (throttlePosition_ > 75) {
             mode_ = GearboxMode::Sport;
             profile = getShiftProfile();
         } else {
@@ -77,15 +79,28 @@ private:
         return rpm_ = rpmRead;
     }
 
-    void rpmCheck() {
+    void decisionUpShift() {
         if (rpm_ >= profile.upshiftRpm) {
             upShift();
         }
+
     }
 
-    void increasingRpm() {
-        rpmCheck();
-        rpm_ += profile.rpmStep;
+    void decisionDownShift() {
+        if (rpm_ <= profile.downshiftRpm) {
+            downShift();
+        }
+
+    }
+
+    void Rpm() {
+        if (throttlePosition_ == 0) {
+            decisionDownShift();
+            rpm_ -= profile.rpmStep;
+        } else {
+            decisionUpShift();
+            rpm_ += profile.rpmStep;
+        }
     }
 
     bool isNeutral() {
@@ -121,19 +136,41 @@ private:
     void upShift() {
         if (currentGear_ == maxGear_) {
             cout << "[WARN] Max gear reached - rev limiter active \n";
-            ignition_ = false;
+            readData();
         } else {
             cout << "[INFO] Upshift " << currentGear_ <<" -> " << currentGear_ + 1 <<" at " << profile.upshiftRpm << " RPM \n";
             double oldRatio = gearRatios[currentGear_];
             currentGear_++;
             double newRatio = gearRatios[currentGear_];
             rpm_ = static_cast<uint16_t>(rpm_ * newRatio / oldRatio);
+            rpm_ += profile.rpmStep;
         }
+    }
+
+    void downShift() {
+        if (currentGear_ == lowestGear_) {
+            cout << "[WARN] Lowest gear reached\n";
+            readData();
+        } else {
+            cout << "[INFO] Downshift " << currentGear_ <<" -> " << currentGear_ - 1 <<" at " << profile.downshiftRpm << " RPM \n";
+            double oldRatio = gearRatios[currentGear_];
+            currentGear_--;
+            double newRatio = gearRatios[currentGear_];
+            rpm_ = static_cast<uint16_t>(rpm_ * newRatio / oldRatio);
+        }
+    }
+
+    void readData() {
+        int tpss;
+        //int rpmss;
+        std::cout << "Pozycja pedału gazu: \n";
+        cin >> tpss;
+        //std::cout << "Obroty silnika: \n";
+        //cin >> rpmss;
+        throttlePosition_ = tpss;
+        tpsSensor();
+        //rpmSensor(rpmss);
     }
 };
 
-/*
- *
- * Udoskonal zatrzymanie przy osiagnieciu 8 biegu zamiast wylaczenia zaplonu i zrob funkcje down shift oraz udoskonal program
- *
-*/
+
