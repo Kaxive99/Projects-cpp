@@ -16,6 +16,7 @@ int main() {
     cin >> rpmss;
 
     ecu.tpsSensor(tpss);
+    std::cout << ecu.profile.upshiftRpm << std::endl;
     ecu.rpmSensor(rpmss);
 
 

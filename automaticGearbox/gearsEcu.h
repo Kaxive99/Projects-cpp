@@ -58,13 +58,17 @@ private:
 
     //Odczytuje nacisk na pedał gazu i ocenia czy zostało wykonane agresywne przyśpieszenie.
     bool tpsSensor(uint8_t throttlePosition) {
-        if (throttlePosition >= 100) {
+        if (throttlePosition > 90) {
             mode_ = GearboxMode::Race;
-        } else if (throttlePosition > 75 && throttlePosition <= 99) {
+            profile = getShiftProfile();
+        } else if (throttlePosition > 75) {
             mode_ = GearboxMode::Sport;
-        } else {mode_ = GearboxMode::Eco;}
+            profile = getShiftProfile();
+        } else {
+            mode_ = GearboxMode::Eco;
+            profile = getShiftProfile();
+        }
         return "TPS sensor fault - service required";
-        profile = getShiftProfile();
     }
 
 
